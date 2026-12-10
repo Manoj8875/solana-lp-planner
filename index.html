@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LP Lens — Solana LP Position Planner</title>
+<meta name="description" content="Before you add liquidity to a Solana pool: estimate fee income vs impermanent loss vs simply HODLing, with live CoinGecko onchain data.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <h1>LP <span class="lens">Lens</span></h1>
+      <span class="tag">Solana &middot; CoinGecko Onchain</span>
+    </div>
+    <p class="subtitle">Before you add liquidity to a Solana pool — see the fee income, the impermanent loss, and whether HODLing would have beaten it.</p>
+  </header>
+
+  <div id="banner" class="banner" role="status"></div>
+
+  <!-- ============ 1. POOL PICKER ============ -->
+  <section class="card" id="picker">
+    <h2>1. Pick a pool</h2>
+    <p class="hint">Trending Solana pools, search by pair (e.g. SOL/USDC), or paste a pool address.</p>
+
+    <div class="tabs" role="tablist">
+      <button class="tab active" id="tab-trending" type="button">Trending</button>
+      <button class="tab" id="tab-top" type="button">Top pools</button>
+    </div>
+
+    <div class="search-row">
+      <input id="search-input" type="search" placeholder="Search a pair, e.g. SOL/USDC" autocomplete="off" aria-label="Search pools">
+      <button class="btn" id="search-btn" type="button">Search</button>
+    </div>
+
+    <div class="search-row" style="margin-top:8px">
+      <input id="address-input" type="text" placeholder="Or paste a pool address (44 chars)" autocomplete="off" spellcheck="false" aria-label="Pool address">
+      <button class="btn ghost" id="address-btn" type="button">Load</button>
+    </div>
+
+    <div id="pool-list-wrap">
+      <div class="loading" id="pool-loading">Loading trending Solana pools…</div>
+      <ul class="pool-list" id="pool-list"></ul>
+      <div class="empty" id="pool-empty" style="display:none">No pools found. Try another search or paste a pool address.</div>
+    </div>
+    <p class="small muted" id="pool-source" style="margin:10px 0 0"></p>
+  </section>
+
+  <!-- ============ 2. POOL DETAIL ============ -->
+  <section class="card" id="detail" hidden>
+    <div class="pool-head">
+      <div>
+        <h2 id="pool-name">—</h2>
+        <div class="addr mono" id="pool-address"></div>
+      </div>
+      <button class="btn small" id="add-compare-btn" type="button">+ Add to compare</button>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat"><div class="label">Price (base)</div><div class="value" id="stat-price">—</div><div class="sub" id="stat-price-sub"></div></div>
+      <div class="stat"><div class="label">24h volume</div><div class="value" id="stat-volume">—</div><div class="sub" id="stat-txns"></div></div>
+      <div class="stat"><div class="label">Liquidity (reserve)</div><div class="value" id="stat-reserve">—</div><div class="sub" id="stat-fdv"></div></div>
+      <div class="stat"><div class="label">Fee tier</div><div class="value" id="stat-fee">—</div><div class="sub" id="stat-fee-sub"></div></div>
+      <div class="stat"><div class="label">Est. 24h pool fees</div><div class="value" id="stat-fees24h">—</div><div class="sub">volume &times; fee tier</div></div>
+      <div class="stat"><div class="label">24h price change</div><div class="value" id="stat-change">—</div><div class="sub" id="stat-dex"></div></div>
+    </div>
+    <p class="small muted" id="ohlcv-note" style="margin:12px 0 0"></p>
+  </section>
+
+  <!-- ============ 3. SIMULATOR ============ -->
+  <section class="card" id="simulator" hidden>
+    <h2>2. Simulate your position</h2>
+    <p class="hint">How much would you earn in fees — and lose to impermanent loss — if the base token price moves?</p>
+
+    <div class="sim-grid">
+      <div class="field">
+        <label for="invest-input">Investment (USD)</label>
+        <input id="invest-input" type="number" min="0" step="10" value="1000" inputmode="decimal">
+      </div>
+
+      <div class="field">
+        <label>Holding period</label>
+        <div class="seg" id="days-seg">
+          <button type="button" data-days="7">7 days</button>
+          <button type="button" data-days="30" class="active">30 days</button>
+          <button type="button" data-days="90">90 days</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="fee-select">Fee tier (assumption)</label>
+        <select id="fee-select">
+          <option value="0.0001">0.01%</option>
+          <option value="0.0005">0.05%</option>
+          <option value="0.0025" selected>0.25%</option>
+          <option value="0.003">0.3%</option>
+          <option value="0.01">1%</option>
+        </select>
+        <div class="fee-note" id="fee-note">CoinGecko often does not publish the fee tier — this is an assumption, change it to match the pool.</div>
+      </div>
+
+      <div class="field">
+        <label for="price-slider">Base token price change: <span class="slider-val" id="price-val">+0%</span></label>
+        <input id="price-slider" type="range" min="-50" max="100" step="5" value="0">
+        <div class="small muted">Drag to see what happens if the price falls 50% or doubles.</div>
+      </div>
+    </div>
+
+    <div class="result-grid">
+      <div class="result"><div class="label">Fee income</div><div class="value pos" id="res-fees">—</div><div class="sub" id="res-fees-sub"></div></div>
+      <div class="result"><div class="label">Impermanent loss</div><div class="value neg" id="res-il">—</div><div class="sub" id="res-il-sub"></div></div>
+      <div class="result"><div class="label">Net LP value</div><div class="value" id="res-netlp">—</div><div class="sub" id="res-netlp-sub"></div></div>
+      <div class="result"><div class="label">HODL value</div><div class="value" id="res-hodl">—</div><div class="sub" id="res-hodl-sub"></div></div>
+    </div>
+
+    <div class="verdict" id="verdict"></div>
+
+    <div class="chart-wrap">
+      <h3 style="margin-top:16px">P&amp;L vs price change</h3>
+      <p class="hint">Net LP result (fees minus IL) vs HODL, as the base token price moves from −50% to +100%.</p>
+      <div id="chart"></div>
+      <div class="legend">
+        <span><span class="sw" style="background:#14f195"></span>Net LP vs HODL</span>
+        <span><span class="sw" style="background:#9945ff"></span>HODL P&amp;L</span>
+        <span><span class="sw" style="background:#6b7688"></span>Break-even (0)</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. COMPARE ============ -->
+  <section class="card" id="compare" hidden>
+    <h2>3. Compare pools</h2>
+    <p class="hint">Same pair, different pools — which one pays more fees for the same investment and holding period? Pick pools above with “+ Add to compare” (up to 3).</p>
+    <div class="compare-bar" id="compare-chips"></div>
+    <div id="compare-body"></div>
+  </section>
+
+  <!-- ============ 5. RISK ============ -->
+  <section class="card risk">
+    <h2>Risk &amp; assumptions</h2>
+    <h3 style="margin-top:12px">What is impermanent loss?</h3>
+    <p class="muted" style="margin:0">When you add liquidity to a 50/50 pool, the pool automatically rebalances your tokens as the price moves — selling the token that goes up and buying the one that goes down. Compared with just holding both tokens, your position ends up worth less. That gap is impermanent loss. It only becomes permanent when you withdraw — if the price returns to where you entered, the loss disappears. Fee income is what has to make up for it.</p>
+    <h3 style="margin-top:16px">Assumptions in this planner</h3>
+    <ul>
+      <li><b>50/50 constant-product pool</b> with a stable quote token (e.g. USDC). Concentrated-liquidity pools (Orca Whirlpools, Raydium CLMM) behave differently.</li>
+      <li><b>Fees = your share of the pool &times; 24h volume &times; fee tier &times; days.</b> Volume is assumed constant — in reality it rises and falls with volatility.</li>
+      <li><b>No compounding</b> — earned fees are not reinvested.</li>
+      <li><b>Price moves uniformly</b> — the model uses only the final price, not the path it took to get there.</li>
+      <li><b>Fee tier is an assumption</b> when CoinGecko does not publish it for the pool (common). Pick the tier that matches the pool on its DEX page.</li>
+      <li><b>No gas, no slippage, no token risk.</b> Meme-coin pools can lose far more from the token itself than from IL.</li>
+    </ul>
+    <div class="formula">
+      IL = 2&radic;r / (1 + r) &minus; 1 &nbsp;·&nbsp; r = new price / old price<br>
+      Fee income = (investment / reserve) &times; 24h volume &times; fee% &times; days<br>
+      Net LP = investment &times; &radic;r + fees &nbsp;·&nbsp; HODL = investment &times; (1 + r) / 2
+    </div>
+    <div class="nfa"><b>Not financial advice.</b> This is an estimate from public data and simple assumptions. Liquidity providing can lose money. Do your own research.</div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section class="card" id="settings">
+    <h2>CoinGecko API key <span class="muted small">(optional)</span></h2>
+    <p class="hint">Without a key the app shows demo data — CoinGecko onchain endpoints need a free API key. Paste your own free Demo key (get one at coingecko.com/en/api) or an Analyst / Pro key for live data. The key is stored only in this browser's localStorage and is sent only to CoinGecko — never anywhere else.</p>
+    <div class="key-row">
+      <select id="key-type" aria-label="Key type">
+        <option value="">Keyless (no key)</option>
+        <option value="demo">Demo key</option>
+        <option value="pro">Pro / Analyst key</option>
+      </select>
+      <input id="key-input" type="password" placeholder="Paste your CoinGecko API key" autocomplete="off" spellcheck="false" aria-label="API key">
+      <button class="btn" id="key-save" type="button">Save</button>
+      <button class="btn ghost" id="key-clear" type="button">Clear</button>
+    </div>
+    <p class="small muted" id="key-status" style="margin:10px 0 0">Keyless mode — showing demo data.</p>
+  </section>
+
+  <footer>
+    <p><b>Data by CoinGecko</b> — pool data from the CoinGecko Onchain API (api.coingecko.com/api/v3/onchain, network: solana). Prices and volumes are live market data and change constantly; figures shown are estimates.</p>
+    <p>LP Lens — built for the Long Tail hackathon (CoinGecko API &times; Solana, Superteam Earn). No wallet, no signing, no payments. Demo data shown when the API is unreachable.</p>
+  </footer>
+
+</div>
+
+<script src="math.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

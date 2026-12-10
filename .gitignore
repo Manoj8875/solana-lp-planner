@@ -1,0 +1,5 @@
+# LP Lens — never commit secrets
+.env
+*.env
+node_modules/
+.DS_Store
