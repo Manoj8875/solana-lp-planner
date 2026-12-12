@@ -5,7 +5,7 @@
 LP Lens is a free, mobile-first static web app for the [Long Tail hackathon](https://superteam.fun/earn/listing/long-tail-trading-and-financial-markets-with-coingecko-data/) (CoinGecko API × Superteam, Solana — Trading & Financial Markets track). It uses **live CoinGecko Onchain data** for Solana pools (Raydium, Orca, Meteora and more) and simulates your LP position before you commit funds.
 
 > **Live demo:** https://manoj8875.github.io/solana-lp-planner/
-> **Demo video (≤3 min):** _link added after publish_
+> **Demo video (≤3 min):** https://youtu.be/Ym8mWVX3X6M
 > **Not financial advice.** All numbers are estimates from public data and stated assumptions.
 
 ## What it does
@@ -28,7 +28,7 @@ All pool data comes from the **CoinGecko Onchain API** (`https://api.coingecko.c
 | `GET /networks/solana/pools/{address}/ohlcv/day` | Price history chart |
 | `GET /search/pools?query=…` | Pair / pool search |
 
-The app runs **keyless** by default (CoinGecko Demo endpoints). You can optionally paste your own free Demo or Analyst key in Settings — it is stored only in your browser's `localStorage` and sent only to `api.coingecko.com`. No key is ever shipped in the code or the repo. Data is cached client-side for 60 seconds.
+CoinGecko Onchain now returns `401` without a key, so without a key the app shows clearly-labelled demo data. Paste a free CoinGecko Demo or Analyst key in Settings to enable live data — it is stored only in your browser's `localStorage` and sent only to `api.coingecko.com`. No key is ever shipped in the code or the repo. Data is cached client-side for 60 seconds.
 
 ## How Solana is used
 
@@ -63,7 +63,7 @@ python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
-Or just open `index.html` in a browser (keyless mode works from `file://` too; the app falls back to embedded demo data if the API is unreachable).
+Or just open `index.html` in a browser (without a key it shows clearly-labelled demo data; paste a free CoinGecko Demo/Analyst key in Settings for live data).
 
 ### Tests
 
@@ -79,7 +79,7 @@ node tests/math.test.js   # IL / fee / HODL unit tests — must all pass
 | **Mobile** | **Demo mode (no key)** |
 | ![Mobile view of the trending pools list](screenshots/03-mobile-trending.png) | ![Demo data fallback with a clear on-screen banner](screenshots/01-desktop-trending.png) |
 
-Demo video (≤3 min): _YouTube link added after publish — see submission._
+Demo video (≤3 min): _https://youtu.be/Ym8mWVX3X6M_
 
 ## Attribution
 
